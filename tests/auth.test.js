@@ -2,7 +2,7 @@
  * Pruebas de la API de registro e inicio de sesión.
  *
  * Usan el ejecutor integrado de Node (node:test) y fetch, sin librerías
- * extra. Cada prueba levanta el servidor en un puerto libre y usa un archivo
+ * extra. Cada prueba levanta el servidor en un puerto libre y usa una base
  * de datos temporal, así que no tocan los datos reales.
  *
  * Ejecutar con: npm test
@@ -11,9 +11,10 @@ const {
   describe, it, before, after,
 } = require('node:test');
 const assert = require('node:assert');
-const fs = require('fs');
-const path = require('path');
-const { crearCarpetaTemporal, iniciarServidor, crearCliente } = require('./ayudas');
+const { abrirBaseDatos } = require('../src/db/conexion');
+const {
+  crearCarpetaTemporal, iniciarServidor, crearCliente, rutaBaseDatos,
+} = require('./ayudas');
 
 let servidor;
 let baseUrl;
@@ -95,9 +96,11 @@ describe('API de autenticación TechShop', () => {
     });
 
     it('A-10 la contraseña se guarda cifrada (bcrypt), nunca en texto plano', () => {
-      const contenido = fs.readFileSync(path.join(carpeta, 'usuarios.json'), 'utf8');
-      assert.ok(!contenido.includes('Clave1234'));
-      assert.ok(contenido.includes('$2'));
+      const db = abrirBaseDatos(rutaBaseDatos(carpeta));
+      const { contrasena_hash: hash } = db.prepare('SELECT contrasena_hash FROM usuarios WHERE usuario = ?').get('elkin.g');
+      db.close();
+      assert.notStrictEqual(hash, 'Clave1234');
+      assert.ok(hash.startsWith('$2'));
     });
   });
 
@@ -158,7 +161,7 @@ describe('API de autenticación TechShop', () => {
       assert.strictEqual(respuesta.status, 404);
     });
 
-    it('A-20 los usuarios persisten: un servidor nuevo sobre el mismo archivo los reconoce', async () => {
+    it('A-20 los usuarios persisten: un servidor nuevo sobre la misma base de datos los reconoce', async () => {
       const segundo = await iniciarServidor(carpeta);
       const url = `http://localhost:${segundo.address().port}/api/login`;
       const respuesta = await fetch(url, {

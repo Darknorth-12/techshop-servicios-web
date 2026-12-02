@@ -1,17 +1,32 @@
 /**
- * Repositorio de productos (capa de acceso a datos).
+ * Repositorio de productos (capa de acceso a datos) — tabla `productos`.
  *
  * Cada producto tiene la forma:
  * { id, nombre, descripcion, precio, stock }
  * (la misma entidad Producto de los módulos Java, Android y web del proyecto).
  */
-const { crearAlmacenJson } = require('./almacen-json');
 
 /**
- * @param {string} rutaArchivo Archivo JSON donde se guardan los productos.
+ * @param {import('better-sqlite3').Database} db Conexión abierta con abrirBaseDatos().
  */
-const crearRepositorioProductos = (rutaArchivo) => {
-  const almacen = crearAlmacenJson(rutaArchivo);
+const crearRepositorioProductos = (db) => {
+  const COLUMNAS = 'id, nombre, descripcion, precio, stock';
+  // La búsqueda es "contiene", sin importar mayúsculas: instr() devuelve 0 si no está
+  const FILTRO = "(? = '' OR instr(minusculas(nombre), minusculas(?)) > 0)";
+
+  const consultas = {
+    contar: db.prepare(`SELECT COUNT(*) AS total FROM productos WHERE ${FILTRO}`),
+    pagina: db.prepare(`SELECT ${COLUMNAS} FROM productos WHERE ${FILTRO} ORDER BY id LIMIT ? OFFSET ?`),
+    porId: db.prepare(`SELECT ${COLUMNAS} FROM productos WHERE id = ?`),
+    insertar: db.prepare(`
+      INSERT INTO productos (nombre, descripcion, precio, stock)
+      VALUES (@nombre, @descripcion, @precio, @stock)`),
+    actualizar: db.prepare(`
+      UPDATE productos
+         SET nombre = @nombre, descripcion = @descripcion, precio = @precio, stock = @stock
+       WHERE id = @id`),
+    eliminar: db.prepare('DELETE FROM productos WHERE id = ?'),
+  };
 
   /**
    * Lista productos con búsqueda por nombre y paginación.
@@ -19,46 +34,30 @@ const crearRepositorioProductos = (rutaArchivo) => {
    * @returns {{total: number, items: object[]}} Total de coincidencias y la página pedida.
    */
   const listar = ({ buscar = '', pagina = 1, limite = 10 } = {}) => {
-    const texto = buscar.trim().toLowerCase();
-    const coincidencias = almacen.leer()
-      .filter((p) => texto === '' || p.nombre.toLowerCase().includes(texto));
-    const inicio = (pagina - 1) * limite;
-
-    return { total: coincidencias.length, items: coincidencias.slice(inicio, inicio + limite) };
+    const texto = buscar.trim();
+    const { total } = consultas.contar.get(texto, texto);
+    const items = consultas.pagina.all(texto, texto, limite, (pagina - 1) * limite);
+    return { total, items };
   };
 
-  const obtenerPorId = (id) => almacen.leer().find((p) => p.id === id) || null;
+  const obtenerPorId = (id) => consultas.porId.get(id) || null;
 
   /**
    * Inserta (sin id) o actualiza (con id) un producto.
    * @returns {object|null} El producto guardado, o null si el id a actualizar no existe.
    */
   const guardar = (producto) => {
-    const lista = almacen.leer();
-
     if (!producto.id) {
-      const nuevo = { ...producto, id: almacen.siguienteId(lista) };
-      almacen.escribir([...lista, nuevo]);
-      return nuevo;
+      const { lastInsertRowid } = consultas.insertar.run(producto);
+      return { ...producto, id: Number(lastInsertRowid) };
     }
 
-    const posicion = lista.findIndex((p) => p.id === producto.id);
-    if (posicion === -1) return null;
-
-    lista[posicion] = producto;
-    almacen.escribir(lista);
-    return producto;
+    const { changes } = consultas.actualizar.run(producto);
+    return changes === 0 ? null : producto;
   };
 
   /** @returns {boolean} true si el producto existía y fue eliminado. */
-  const eliminar = (id) => {
-    const lista = almacen.leer();
-    const restantes = lista.filter((p) => p.id !== id);
-    if (restantes.length === lista.length) return false;
-
-    almacen.escribir(restantes);
-    return true;
-  };
+  const eliminar = (id) => consultas.eliminar.run(id).changes > 0;
 
   return {
     listar, obtenerPorId, guardar, eliminar,

@@ -2,13 +2,14 @@
  * Funciones de apoyo compartidas por las pruebas de la API.
  *
  * Cada archivo de pruebas levanta su propio servidor en un puerto libre y
- * usa una carpeta temporal para los datos, de modo que no tocan los datos
- * reales ni interfieren entre sí.
+ * usa una carpeta temporal con su propia base de datos SQLite, de modo que no
+ * tocan los datos reales ni interfieren entre sí.
  */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { crearApp } = require('../src/app');
+const { abrirBaseDatos } = require('../src/db/conexion');
 const { crearRepositorioUsuarios } = require('../src/repositories/usuario.repository');
 const { crearRepositorioProductos } = require('../src/repositories/producto.repository');
 const { crearRepositorioPedidos } = require('../src/repositories/pedido.repository');
@@ -18,16 +19,20 @@ const SECRETO_PRUEBAS = 'secreto-solo-para-pruebas';
 // Costo bajo de bcrypt para que las pruebas corran rápido
 const RONDAS_PRUEBA = 4;
 
-/** Crea una carpeta temporal vacía para los archivos de datos. */
+/** Crea una carpeta temporal vacía para la base de datos de prueba. */
 const crearCarpetaTemporal = () => fs.mkdtempSync(path.join(os.tmpdir(), 'techshop-'));
 
-/** Levanta la API sobre la carpeta de datos indicada, en un puerto libre. */
+/** Ruta de la base de datos de prueba dentro de la carpeta temporal. */
+const rutaBaseDatos = (carpeta) => path.join(carpeta, 'techshop.db');
+
+/** Levanta la API sobre la base de datos de la carpeta indicada, en un puerto libre. */
 const iniciarServidor = (carpeta) => new Promise((resolve) => {
+  const db = abrirBaseDatos(rutaBaseDatos(carpeta));
   const app = crearApp({
     repositorios: {
-      usuarios: crearRepositorioUsuarios(path.join(carpeta, 'usuarios.json')),
-      productos: crearRepositorioProductos(path.join(carpeta, 'productos.json')),
-      pedidos: crearRepositorioPedidos(path.join(carpeta, 'pedidos.json')),
+      usuarios: crearRepositorioUsuarios(db),
+      productos: crearRepositorioProductos(db),
+      pedidos: crearRepositorioPedidos(db),
     },
     secretoJwt: SECRETO_PRUEBAS,
     rondas: RONDAS_PRUEBA,
@@ -67,12 +72,12 @@ const registrarYEntrar = async (api, usuario, contrasena = 'Clave1234') => {
 };
 
 /**
- * Crea un administrador directamente en los datos (como lo hace
+ * Crea un administrador directamente en la base de datos (como lo hace
  * npm run crear-admin) y devuelve su token.
  */
 const crearAdminYEntrar = async (api, carpeta, usuario = 'admin.test', contrasena = 'Admin1234') => {
   const servicio = crearServicioAuth(
-    crearRepositorioUsuarios(path.join(carpeta, 'usuarios.json')),
+    crearRepositorioUsuarios(abrirBaseDatos(rutaBaseDatos(carpeta))),
     RONDAS_PRUEBA,
   );
   await servicio.registrar(usuario, contrasena, 'admin');
@@ -82,6 +87,7 @@ const crearAdminYEntrar = async (api, carpeta, usuario = 'admin.test', contrasen
 
 module.exports = {
   SECRETO_PRUEBAS,
+  rutaBaseDatos,
   crearCarpetaTemporal,
   iniciarServidor,
   crearCliente,

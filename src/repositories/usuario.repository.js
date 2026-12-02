@@ -1,41 +1,50 @@
 /**
- * Repositorio de usuarios (capa de acceso a datos).
+ * Repositorio de usuarios (capa de acceso a datos) — tabla `usuarios`.
  *
- * Cada usuario tiene la forma:
+ * Hacia el resto de la API cada usuario tiene la forma:
  * { id, usuario, contrasenaHash, rol, fechaRegistro }
  * donde rol es 'cliente' (por defecto) o 'admin'.
  */
-const { crearAlmacenJson } = require('./almacen-json');
+
+/** Pasa una fila de la tabla (nombres_con_guion) al objeto que usa la API (camelCase). */
+const aUsuario = (fila) => (fila ? {
+  id: fila.id,
+  usuario: fila.usuario,
+  contrasenaHash: fila.contrasena_hash,
+  rol: fila.rol,
+  fechaRegistro: fila.fecha_registro,
+} : null);
 
 /**
- * @param {string} rutaArchivo Archivo JSON donde se guardan los usuarios.
+ * @param {import('better-sqlite3').Database} db Conexión abierta con abrirBaseDatos().
  */
-const crearRepositorioUsuarios = (rutaArchivo) => {
-  const almacen = crearAlmacenJson(rutaArchivo);
-
-  /** Busca por nombre de usuario sin distinguir mayúsculas de minúsculas. */
-  const buscarPorUsuario = (usuario) => {
-    const buscado = usuario.trim().toLowerCase();
-    return almacen.leer().find((u) => u.usuario.toLowerCase() === buscado) || null;
+const crearRepositorioUsuarios = (db) => {
+  const consultas = {
+    porUsuario: db.prepare('SELECT * FROM usuarios WHERE minusculas(usuario) = minusculas(?)'),
+    porId: db.prepare('SELECT * FROM usuarios WHERE id = ?'),
+    insertar: db.prepare(`
+      INSERT INTO usuarios (usuario, contrasena_hash, rol, fecha_registro)
+      VALUES (@usuario, @contrasenaHash, @rol, @fechaRegistro)`),
   };
 
-  const buscarPorId = (id) => almacen.leer().find((u) => u.id === id) || null;
+  /** Busca por nombre de usuario sin distinguir mayúsculas de minúsculas. */
+  const buscarPorUsuario = (usuario) => aUsuario(consultas.porUsuario.get(usuario.trim()));
+
+  const buscarPorId = (id) => aUsuario(consultas.porId.get(id));
 
   /**
-   * Guarda un usuario nuevo y le asigna id y fecha de registro.
+   * Guarda un usuario nuevo; la base de datos le asigna el id.
    * @returns {object} El usuario guardado (incluye el hash de la contraseña).
    */
   const guardar = ({ usuario, contrasenaHash, rol = 'cliente' }) => {
-    const lista = almacen.leer();
     const nuevo = {
-      id: almacen.siguienteId(lista),
       usuario: usuario.trim(),
       contrasenaHash,
       rol,
       fechaRegistro: new Date().toISOString(),
     };
-    almacen.escribir([...lista, nuevo]);
-    return nuevo;
+    const { lastInsertRowid } = consultas.insertar.run(nuevo);
+    return { id: Number(lastInsertRowid), ...nuevo };
   };
 
   return { buscarPorUsuario, buscarPorId, guardar };

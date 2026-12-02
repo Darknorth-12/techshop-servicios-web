@@ -4,9 +4,10 @@
  * El registro público (POST /api/registro) solo crea clientes; el
  * administrador se crea desde el servidor con este script:
  *   npm run crear-admin -- <usuario> <contraseña>
- * Usa la misma carpeta de datos que el servidor (DATA_DIR o ./data).
+ * Usa la misma base de datos que el servidor (DB_FILE o ./data/techshop.db).
  */
 const path = require('path');
+const { abrirBaseDatos } = require('../src/db/conexion');
 const { crearRepositorioUsuarios } = require('../src/repositories/usuario.repository');
 const { crearServicioAuth } = require('../src/services/auth.service');
 const { validarRegistro } = require('../src/utils/validaciones');
@@ -24,8 +25,8 @@ if (errores.length > 0) {
   process.exit(1);
 }
 
-const carpeta = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
-const servicio = crearServicioAuth(crearRepositorioUsuarios(path.join(carpeta, 'usuarios.json')));
+const archivo = process.env.DB_FILE || path.join(__dirname, '..', 'data', 'techshop.db');
+const servicio = crearServicioAuth(crearRepositorioUsuarios(abrirBaseDatos(archivo)));
 
 servicio.registrar(usuario, contrasena, 'admin')
   .then((creado) => console.log(`Administrador creado: ${creado.usuario} (id ${creado.id})`))

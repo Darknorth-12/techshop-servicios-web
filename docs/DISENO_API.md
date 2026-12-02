@@ -32,7 +32,7 @@ tres grupos de servicios:
 | Pedido de otra persona → 404 (no 403) | No revela que el pedido existe |
 | Validar todo antes de modificar | Si falta stock en un producto, no se descuenta ninguno |
 | Arquitectura por capas | Rutas → controlador → servicio → repositorio, igual que los módulos Java del proyecto |
-| Persistencia en archivos JSON | Suficiente para la evidencia; solo habría que reemplazar la capa de repositorio por MySQL/MongoDB |
+| Base de datos SQLite | Base de datos relacional con tablas, llaves primarias y foráneas, en un solo archivo (`data/techshop.db`): se instala con `npm install` y no hay que encender un servidor aparte para la demo. Solo cambió la capa de repositorios; rutas, servicios y pruebas siguen iguales |
 
 ## 3. Arquitectura
 
@@ -46,33 +46,64 @@ Cliente (app web / app Android / Postman)
         │    └─ middlewares/  ─ autenticar (token) y exigirRol (permisos)
         ├─ controllers/       ─ leen la petición, validan y arman la respuesta
         ├─ services/          ─ reglas de negocio (stock, estados, bcrypt)
-        └─ repositories/      ─ leen y escriben los archivos JSON de data/
+        └─ repositories/      ─ consultas SQL a la base de datos
+               └─ db/          ─ conexión y esquema (tablas) de SQLite → data/techshop.db
 ```
 
 ## 4. Modelo de datos
 
-```
-┌────────────────┐        ┌─────────────────┐        ┌────────────────────┐
-│ Usuario        │ 1    * │ Pedido          │ 1    * │ Línea de pedido    │
-├────────────────┤────────├─────────────────┤────────├────────────────────┤
-│ id             │        │ id              │        │ productoId         │
-│ usuario        │        │ usuarioId       │        │ nombre (copia)     │
-│ contrasenaHash │        │ total           │        │ precioUnitario     │
-│ rol            │        │ estado          │        │ cantidad           │
-│ fechaRegistro  │        │ fechaCreacion   │        │ subtotal           │
-└────────────────┘        └─────────────────┘        └─────────┬──────────┘
-                                                               │ * referencia
-                                                      ┌────────▼───────────┐
-                                                      │ Producto           │
-                                                      ├────────────────────┤
-                                                      │ id, nombre,        │
-                                                      │ descripcion,       │
-                                                      │ precio, stock      │
-                                                      └────────────────────┘
+Base de datos **SQLite** con cuatro tablas. El script que las crea está en
+[`src/db/esquema.sql`](../src/db/esquema.sql) y se ejecuta solo al arrancar el
+servidor (crea lo que falte, nunca borra datos).
+
+```mermaid
+erDiagram
+    USUARIOS ||--o{ PEDIDOS : "hace"
+    PEDIDOS ||--|{ DETALLE_PEDIDO : "contiene"
+    PRODUCTOS ||..o{ DETALLE_PEDIDO : "se copia en"
+
+    USUARIOS {
+        INTEGER id PK
+        TEXT usuario UK "sin distinguir mayúsculas"
+        TEXT contrasena_hash "bcrypt"
+        TEXT rol "cliente | admin"
+        TEXT fecha_registro
+    }
+    PRODUCTOS {
+        INTEGER id PK
+        TEXT nombre
+        TEXT descripcion
+        REAL precio "mayor a 0"
+        INTEGER stock "0 o más"
+    }
+    PEDIDOS {
+        INTEGER id PK
+        INTEGER usuario_id FK
+        REAL total
+        TEXT estado "pendiente | enviado | entregado | cancelado"
+        TEXT fecha_creacion
+    }
+    DETALLE_PEDIDO {
+        INTEGER id PK
+        INTEGER pedido_id FK
+        INTEGER producto_id
+        TEXT nombre_producto "copia"
+        REAL precio_unitario "copia"
+        INTEGER cantidad "mayor a 0"
+        REAL subtotal
+    }
 ```
 
-Archivos: `data/usuarios.json`, `data/productos.json`, `data/pedidos.json`
-(las líneas de pedido viven dentro de cada pedido).
+- Un **usuario** hace muchos **pedidos**; cada pedido tiene una o más líneas en **detalle_pedido**.
+- `detalle_pedido.producto_id` **no** tiene llave foránea a propósito: el nombre y el
+  precio se copian al comprar, y el producto se puede eliminar del catálogo sin
+  dañar los pedidos ya hechos (línea punteada en el diagrama).
+- Las reglas de los datos también están en la base: `CHECK` para rol, estado,
+  precio, stock y cantidad; `UNIQUE` para el nombre de usuario; las llaves
+  foráneas se activan con `PRAGMA foreign_keys = ON`.
+- El pedido y su detalle se guardan en una **transacción**: o se guarda todo o nada.
+- Los datos de la versión anterior (archivos JSON) se pasan a la base con
+  `npm run migrar-datos`.
 
 ## 5. Flujo de un pedido
 
@@ -106,6 +137,8 @@ Después:
 
 Cubre los servicios necesarios para el flujo principal de TechShop. Para un
 sistema en producción se recomienda: límite de intentos de login (rate
-limiting), HTTPS, renovación de tokens (refresh token), base de datos real con
-transacciones (hoy el descuento de stock y la creación del pedido no son
-atómicos entre archivos), pagos y categorías de productos.
+limiting), HTTPS, renovación de tokens (refresh token), hacer el descuento de
+stock y la creación del pedido en una sola transacción (hoy el pedido y su
+detalle sí se guardan juntos, pero el stock se descuenta en un paso aparte), un
+motor de base de datos de servidor como MySQL si la tienda crece a varios
+equipos, pagos y categorías de productos.

@@ -1,7 +1,7 @@
 # TechShop – Servicios web (Node.js + Express)
 
 **Evidencia:** GA7-220501096-AA5-EV03 — Diseño y desarrollo de servicios web (proyecto)
-**Tecnologías:** Node.js, Express, JWT, bcryptjs, OpenAPI/Swagger UI. Persistencia en archivos JSON.
+**Tecnologías:** Node.js, Express, JWT, bcryptjs, OpenAPI/Swagger UI. Base de datos SQLite (better-sqlite3).
 
 ## Descripción
 
@@ -52,7 +52,8 @@ Todo corre en local; no necesita servidor en línea.
 
 ## Cómo ejecutarlo
 
-Requiere Node.js 18 o superior.
+Requiere Node.js 20 o superior. No hay que instalar ningún servidor de base de
+datos: la base SQLite se crea sola en `data/techshop.db` al arrancar.
 
 ```bash
 npm install                                  # instala las dependencias
@@ -60,7 +61,10 @@ npm run crear-admin -- admin Admin1234       # crea el usuario administrador (un
 npm start                                    # inicia en http://localhost:3000
 ```
 
-Variables opcionales: `PORT` (puerto), `DATA_DIR` (carpeta de los datos) y
+Si venía de la versión anterior con archivos JSON en `data/`, pase esos datos a
+la base de datos una sola vez con `npm run migrar-datos`.
+
+Variables opcionales: `PORT` (puerto), `DB_FILE` (archivo de la base de datos) y
 `JWT_SECRET` (clave de los tokens; **obligatoria** con `NODE_ENV=production`).
 Cambie la contraseña de ejemplo del administrador.
 
@@ -106,13 +110,16 @@ src/
 ├── middlewares/              -> autenticación (token) y roles
 ├── controllers/              -> peticiones y respuestas HTTP
 ├── services/                 -> reglas de negocio
-├── repositories/             -> acceso a los archivos JSON
+├── db/                       -> conexión y esquema (tablas) de la base SQLite
+├── repositories/             -> consultas SQL a la base de datos
 └── utils/                    -> validaciones, errores y tokens
 scripts/crear-admin.js        -> crea el usuario administrador
+scripts/migrar-json.js        -> pasa los datos de la versión JSON a la base de datos
 tests/                        -> pruebas automatizadas
 docs/                         -> documentación y diseño
 postman/                      -> colección de Postman (AA5-EV02)
-data/                         -> aquí se crean los archivos JSON de datos
+data/                         -> aquí se crea la base de datos techshop.db
+public/                       -> cliente web de TechShop (http://localhost:3000)
 ```
 
 ## Control de versiones
