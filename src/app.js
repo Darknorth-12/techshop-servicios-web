@@ -64,6 +64,9 @@ const crearApp = ({ repositorios, secretoJwt, rondas }) => {
   app.use('/api/productos', crearRutasProductos(crearControladorProductos(servicioProductos), seguridad));
   app.use('/api/pedidos', crearRutasPedidos(crearControladorPedidos(servicioPedidos), seguridad));
 
+  // Cliente web de TechShop (carpeta public/): se abre en http://localhost:3000/
+  app.use(express.static(path.join(__dirname, '..', 'public')));
+
   // Ruta no encontrada
   app.use((req, res) => {
     res.status(404).json({ exito: false, mensaje: 'Ruta no encontrada' });

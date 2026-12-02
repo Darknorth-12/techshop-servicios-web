@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TechShop</title>
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<header class="barra">
+  <div class="marca">Tech<span>Shop</span></div>
+  <nav id="menu" class="menu" hidden>
+    <button data-vista="catalogo">Catálogo</button>
+    <button data-vista="carrito">Carrito <b id="contadorCarrito">0</b></button>
+    <button data-vista="pedidos">Mis pedidos</button>
+    <button data-vista="adminProductos" class="solo-admin" hidden>Admin · Productos</button>
+    <button data-vista="adminPedidos" class="solo-admin" hidden>Admin · Pedidos</button>
+  </nav>
+  <div id="sesion" class="sesion" hidden>
+    <span id="nombreUsuario"></span>
+    <button id="btnSalir" class="sec">Salir</button>
+  </div>
+</header>
+
+<div id="aviso" class="aviso" hidden role="status"></div>
+
+<main>
+  <!-- Acceso -->
+  <section id="vista-acceso" class="vista">
+    <div class="tarjeta acceso">
+      <h1>Bienvenido a TechShop</h1>
+      <p class="sub">Tecnología al alcance de todos.</p>
+      <div class="pestanas">
+        <button id="tabIngresar" class="activa">Ingresar</button>
+        <button id="tabRegistro">Registrarse</button>
+      </div>
+      <form id="formAcceso" novalidate>
+        <label>Usuario <input id="usuario" autocomplete="username" maxlength="20" required></label>
+        <label>Contraseña <input id="contrasena" type="password" autocomplete="current-password" maxlength="64" required></label>
+        <p class="ayuda" id="ayudaRegistro" hidden>Usuario de 3 a 20 caracteres (letras, números, punto o guion bajo). Contraseña de 8 o más con letras y números.</p>
+        <button id="btnAcceso" type="submit">Ingresar</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Catálogo -->
+  <section id="vista-catalogo" class="vista" hidden>
+    <div class="titulo-fila">
+      <h2>Catálogo</h2>
+      <input id="buscar" type="search" placeholder="Buscar producto…" aria-label="Buscar producto">
+    </div>
+    <div id="productos" class="rejilla"></div>
+    <div class="paginas">
+      <button id="btnAnterior" class="sec">‹ Anterior</button>
+      <span id="infoPagina"></span>
+      <button id="btnSiguiente" class="sec">Siguiente ›</button>
+    </div>
+  </section>
+
+  <!-- Carrito -->
+  <section id="vista-carrito" class="vista" hidden>
+    <h2>Carrito</h2>
+    <div id="carrito"></div>
+  </section>
+
+  <!-- Mis pedidos -->
+  <section id="vista-pedidos" class="vista" hidden>
+    <h2>Mis pedidos</h2>
+    <div id="listaPedidos"></div>
+  </section>
+
+  <!-- Admin: productos -->
+  <section id="vista-adminProductos" class="vista" hidden>
+    <h2>Administrar productos</h2>
+    <form id="formProducto" class="tarjeta formulario" novalidate>
+      <h3 id="tituloFormProducto">Nuevo producto</h3>
+      <input type="hidden" id="prodId">
+      <label>Nombre <input id="prodNombre" maxlength="50" required></label>
+      <label>Descripción <input id="prodDescripcion" maxlength="150"></label>
+      <label>Precio (COP) <input id="prodPrecio" type="number" min="1" step="any" required></label>
+      <label>Stock <input id="prodStock" type="number" min="0" step="1" required></label>
+      <div class="fila">
+        <button type="submit" id="btnGuardarProducto">Guardar producto</button>
+        <button type="button" id="btnCancelarEdicion" class="sec" hidden>Cancelar edición</button>
+      </div>
+    </form>
+    <table class="tabla">
+      <thead><tr><th>ID</th><th>Nombre</th><th>Precio</th><th>Stock</th><th></th></tr></thead>
+      <tbody id="tablaProductos"></tbody>
+    </table>
+  </section>
+
+  <!-- Admin: pedidos -->
+  <section id="vista-adminPedidos" class="vista" hidden>
+    <div class="titulo-fila">
+      <h2>Todos los pedidos</h2>
+      <select id="filtroEstado" aria-label="Filtrar por estado">
+        <option value="">Todos los estados</option>
+        <option value="pendiente">Pendiente</option>
+        <option value="enviado">Enviado</option>
+        <option value="entregado">Entregado</option>
+        <option value="cancelado">Cancelado</option>
+      </select>
+    </div>
+    <div id="listaPedidosAdmin"></div>
+  </section>
+</main>
+
+<footer class="pie">TechShop · Proyecto formativo ADSO · SENA — Servicios web: <a href="/api/docs" target="_blank" rel="noopener">documentación de la API</a></footer>
+
+<script src="app.js"></script>
+</body>
+</html>

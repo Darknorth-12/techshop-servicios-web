@@ -17,6 +17,13 @@ los servicios necesarios para el flujo principal del software:
 Incluye roles (`cliente` y `admin`), validación de datos y la documentación de
 cada servicio. Parte del servicio de registro e inicio de sesión de AA5-EV01.
 
+## Cliente web (para la presentación)
+
+Con el servicio iniciado, abrir **http://localhost:3000** en el navegador: la carpeta
+`public/` trae la aplicación web de TechShop (registro e inicio de sesión, catálogo con
+búsqueda, carrito, pedidos y panel de administrador) que usa estos mismos servicios.
+Todo corre en local; no necesita servidor en línea.
+
 ## Documentación
 
 - [`docs/DOCUMENTACION_API.md`](docs/DOCUMENTACION_API.md): cada servicio con su método, URL, permisos, cuerpo, reglas y respuestas.
